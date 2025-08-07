@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>VXE-Table 样式数据分离解决方案</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/vxe-pc-ui@4/lib/style.css">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/vxe-table@4/lib/style.css">
+  <script src="https://cdn.jsdelivr.net/npm/vue@3"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xe-utils"></script>
+  <script src="https://cdn.jsdelivr.net/npm/vxe-pc-ui@4"></script>
+  <script src="https://cdn.jsdelivr.net/npm/vxe-table@4"></script>
+  <style>
+    body {
+      margin: 0;
+      padding: 20px;
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background-color: #f5f7fa;
+    }
+    .container {
+      max-width: 1400px;
+      margin: 0 auto;
+      background: white;
+      border-radius: 8px;
+      box-shadow: 0 2px 12px rgba(0, 0, 0, 0.1);
+      padding: 24px;
+    }
+    .header {
+      margin-bottom: 24px;
+      padding-bottom: 16px;
+      border-bottom: 1px solid #e8eaec;
+    }
+    .header h1 {
+      margin: 0 0 8px 0;
+      color: #303133;
+      font-size: 24px;
+      font-weight: 500;
+    }
+    .header p {
+      margin: 0;
+      color: #606266;
+      font-size: 14px;
+    }
+    .demo-section {
+      margin-bottom: 32px;
+    }
+    .demo-title {
+      font-size: 18px;
+      font-weight: 500;
+      color: #303133;
+      margin-bottom: 16px;
+      padding-left: 12px;
+      border-left: 4px solid #409eff;
+    }
+    .config-display {
+      background: #f8f9fa;
+      border: 1px solid #e9ecef;
+      border-radius: 6px;
+      padding: 16px;
+      margin: 16px 0;
+      font-family: 'Monaco', 'Menlo', 'Ubuntu Mono', monospace;
+      font-size: 13px;
+      overflow-x: auto;
+    }
+    .controls {
+      margin: 16px 0;
+      display: flex;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .btn {
+      padding: 8px 16px;
+      border: 1px solid #dcdfe6;
+      border-radius: 4px;
+      background: white;
+      color: #606266;
+      cursor: pointer;
+      font-size: 14px;
+      transition: all 0.2s;
+    }
+    .btn:hover {
+      color: #409eff;
+      border-color: #c6e2ff;
+      background: #ecf5ff;
+    }
+    .btn.primary {
+      background: #409eff;
+      color: white;
+      border-color: #409eff;
+    }
+    .btn.primary:hover {
+      background: #337ecc;
+      border-color: #337ecc;
+    }
+    .table-wrapper {
+      border: 1px solid #ebeef5;
+      border-radius: 6px;
+      overflow: hidden;
+    }
+  </style>
+</head>
+<body>
+  <div id="app">
+    <div class="container">
+      <div class="header">
+        <h1>VXE-Table 样式数据分离解决方案</h1>
+        <p>一个优雅的表格配置系统，支持单元格合并、固定/动态数据、样式与数据完全分离</p>
+      </div>
+
+      <div class="demo-section">
+        <div class="demo-title">动态表格配置演示</div>
+        
+        <div class="controls">
+          <button class="btn primary" @click="switchTemplate('financial')">财务报表</button>
+          <button class="btn" @click="switchTemplate('organization')">组织架构</button>
+          <button class="btn" @click="switchTemplate('schedule')">排班表</button>
+          <button class="btn" @click="addDynamicData">添加动态数据</button>
+          <button class="btn" @click="toggleMerge">{{ mergeEnabled ? '禁用' : '启用' }}合并</button>
+        </div>
+
+        <div class="config-display">
+          <strong>当前配置模板：{{ currentTemplateName }}</strong>
+          <pre>{{ JSON.stringify(currentTableConfig, null, 2) }}</pre>
+        </div>
+
+        <div class="table-wrapper">
+          <vxe-table
+            ref="tableRef"
+            :data="processedTableData"
+            :merge-cells="mergeConfig"
+            :span-method="spanMethod"
+            border
+            stripe
+            height="400"
+            :loading="loading"
+          >
+            <vxe-column
+              v-for="(column, index) in currentTableConfig.columns"
+              :key="column.field || index"
+              :field="column.field"
+              :title="column.title"
+              :width="column.width"
+              :min-width="column.minWidth"
+              :fixed="column.fixed"
+              :align="column.align"
+              :header-align="column.headerAlign"
+              :sortable="column.sortable"
+              :filters="column.filters"
+              :cell-style="column.cellStyle"
+              :header-cell-style="column.headerCellStyle"
+            >
+              <template #default="{ row, column }" v-if="column.field">
+                <span v-if="column.cellType === 'text'" :style="getCellStyle(row, column)">
+                  {{ getCellValue(row, column.field) }}
+                </span>
+                <span v-else-if="column.cellType === 'number'" class="number-cell">
+                  {{ formatNumber(getCellValue(row, column.field)) }}
+                </span>
+                <span v-else-if="column.cellType === 'date'" class="date-cell">
+                  {{ formatDate(getCellValue(row, column.field)) }}
+                </span>
+                <span v-else-if="column.cellType === 'status'" :class="getStatusClass(getCellValue(row, column.field))">
+                  {{ getCellValue(row, column.field) }}
+                </span>
+                <span v-else>
+                  {{ getCellValue(row, column.field) }}
+                </span>
+              </template>
+            </vxe-column>
+          </vxe-table>
+        </div>
+      </div>
+
+      <div class="demo-section">
+        <div class="demo-title">表格构建器使用说明</div>
+        <div class="config-display">
+          <strong>核心特性：</strong><br>
+          1. 配置驱动：通过 JSON 配置定义表格结构<br>
+          2. 数据分离：样式配置与业务数据完全分离<br>
+          3. 智能合并：基于规则的单元格自动合并<br>
+          4. 类型化渲染：支持多种数据类型的自定义渲染<br>
+          5. 动态切换：运行时动态切换表格配置<br>
+          6. 扩展友好：易于扩展新的列类型和样式规则
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="./table-builder.js"></script>
+  <script src="./table-configs.js"></script>
+  <script src="./app.js"></script>
+</body>
+</html>
